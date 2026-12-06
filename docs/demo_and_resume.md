@@ -40,6 +40,6 @@
   ~5 s; now milliseconds), a chunked-upload size bypass (150 MB accepted, now cut off at the limit), client-controlled OCR and an
   unbounded OCR render (+461 MB, now +152 MB); added API-key auth, rate limiting, process-isolated workers with hard timeouts, structured
   logging/metrics, hash-pinned lockfiles and CI with `pip-audit`; measured OCR accuracy on rendered scans (F1 97.2% as text vs 84.1% on
-  clean OCR). Verified with live `SIGKILL`/flood/chunked-upload tests and 92% branch coverage (293 tests).
+  clean OCR). Verified with live `SIGKILL`/flood/chunked-upload tests and 92% coverage (statement + branch, coverage.py with branch measurement; 293 tests).
 
 Say "independent portfolio project on synthetic data". Do not say it was built for, endorsed by, or evaluated on data from any company.
