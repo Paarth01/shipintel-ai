@@ -21,11 +21,14 @@ RUN python -m venv /opt/venv \
 FROM python:${PYTHON_VERSION}-slim-bookworm AS runtime
 ARG WITH_OCR=false
 # Debian package versions in the slim base image move with security updates; pinning would break rebuilds.
+# apt-get upgrade applies Debian security fixes published after the base image was built (CI gates on Trivy).
 # hadolint ignore=DL3008
-RUN if [ "$WITH_OCR" = "true" ]; then \
-      apt-get update && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng \
-      && rm -rf /var/lib/apt/lists/*; \
+RUN apt-get update \
+ && apt-get upgrade -y \
+ && if [ "$WITH_OCR" = "true" ]; then \
+      apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng; \
     fi \
+ && rm -rf /var/lib/apt/lists/* \
  && groupadd --system --gid 10001 app \
  && useradd --system --uid 10001 --gid app --home-dir /tmp --shell /usr/sbin/nologin app
 ENV PATH=/opt/venv/bin:$PATH \
