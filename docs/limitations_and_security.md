@@ -9,7 +9,7 @@ Environment: Linux VM (1 CPU), Python 3.12.3, hash-pinned dependencies (PyMuPDF 
 Streamlit 1.66.0, pytest 9.1.1), Tesseract 5.3.4.
 
 * **`pytest`: 293 passed** both in the working environment and in a *clean* environment built only from
-  `requirements-dev.lock` with `--require-hashes`, running a clean copy of the project. Branch coverage **92%** (gate 85%):
+  `requirements-dev.lock` with `--require-hashes`, running a clean copy of the project. Coverage **92%** (statement + branch, coverage.py with branch measurement; gate 85%):
   `api.py` 98%, `pipeline.py` 97%, `nlp.py` 97% (stub-model tests; spaCy is not needed), `security.py` 96%, `labels.py` 95%,
   `inline.py` 93%, `normalizers.py` 90%, `config.py` 87%, `values.py` 85%, `ocr.py` 82%, **`sandbox.py` 77%** (the code that
   runs *inside* worker processes is invisible to the coverage tool; it is exercised by the sandbox tests and live runs).
