@@ -31,7 +31,11 @@ def test_dockerfile_installs_only_hash_verified_dependencies():
 
 def test_dockerfile_basics():
     d = read("Dockerfile")
-    assert "HEALTHCHECK" in d and "multi-stage" not in d.lower() or d.count("FROM ") >= 2
+    # Reject NONE before consuming the separator so `HEALTHCHECK  NONE` (extra spaces) cannot slip through.
+    assert re.search(r"^HEALTHCHECK(?![ \t]+NONE\b)[ \t]+", d, re.M), (
+        "image must define a HEALTHCHECK"
+    )
+    assert len(re.findall(r"^FROM\s", d, re.M)) >= 2, "build must be multi-stage"
     assert not re.search(r"^FROM\s+\S+:latest", d, re.M) and "ADD http" not in d
     assert "SHIPINTEL_ENV=production" in d and "--no-server-header" in d
     assert "--no-access-log" in d  # our own structured access log replaces uvicorn's
@@ -74,6 +78,30 @@ def test_ci_workflow_structure_and_least_privilege():
     assert "pip-audit -r requirements.lock --require-hashes" in text
     assert "--fail-under=85" in text and "bandit -r app" in text and "mypy app" in text
     assert text.count("--require-hashes -r requirements-dev.lock") >= 3
+
+
+def _uses_refs(node):
+    """Every job-level and step-level `uses:` value in a parsed workflow (any YAML style)."""
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if key == "uses" and isinstance(value, str):
+                yield value
+            else:
+                yield from _uses_refs(value)
+    elif isinstance(node, list):
+        for item in node:
+            yield from _uses_refs(item)
+
+
+def test_workflow_actions_are_pinned_to_full_commit_shas():
+    # Tags are mutable; a 40-hex SHA is not. Dependabot keeps SHA pins (and the "# vX.Y.Z" comment) current.
+    # Parse the YAML instead of matching lines, so flow mappings and quoted values are checked too.
+    for wf in (ROOT / ".github" / "workflows").glob("*.y*ml"):
+        refs = list(_uses_refs(yaml.safe_load(wf.read_text(encoding="utf-8")).get("jobs", {})))
+        assert refs, wf.name
+        for ref in refs:
+            pinned = re.fullmatch(r"[^@\s]+@[0-9a-f]{40}", ref)
+            assert pinned or ref.startswith("./"), (wf.name, ref)
 
 
 def test_dependabot_covers_pip_actions_and_docker():
