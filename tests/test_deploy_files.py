@@ -77,6 +77,16 @@ def test_ci_workflow_structure_and_least_privilege():
     assert text.count("--require-hashes -r requirements-dev.lock") >= 3
 
 
+def test_workflow_actions_are_pinned_to_full_commit_shas():
+    # Tags are mutable; a 40-hex SHA is not. Dependabot keeps SHA pins (and the "# vX.Y.Z" comment) current.
+    for wf in (ROOT / ".github" / "workflows").glob("*.y*ml"):
+        refs = re.findall(r"^\s*(?:-\s*)?uses:\s*(\S+)", wf.read_text(encoding="utf-8"), re.M)
+        assert refs, wf.name
+        for ref in refs:
+            pinned = re.fullmatch(r"[^@\s]+@[0-9a-f]{40}", ref)
+            assert pinned or ref.startswith("./"), (wf.name, ref)
+
+
 def test_dependabot_covers_pip_actions_and_docker():
     spec = yaml.safe_load(read(".github/dependabot.yml"))
     assert {u["package-ecosystem"] for u in spec["updates"]} == {"pip", "github-actions", "docker"}
