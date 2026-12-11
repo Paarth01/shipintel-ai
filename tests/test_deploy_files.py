@@ -31,7 +31,8 @@ def test_dockerfile_installs_only_hash_verified_dependencies():
 
 def test_dockerfile_basics():
     d = read("Dockerfile")
-    assert "HEALTHCHECK" in d and "multi-stage" not in d.lower() or d.count("FROM ") >= 2
+    assert re.search(r"^HEALTHCHECK\s+(?!NONE)", d, re.M), "image must define a HEALTHCHECK"
+    assert len(re.findall(r"^FROM\s", d, re.M)) >= 2, "build must be multi-stage"
     assert not re.search(r"^FROM\s+\S+:latest", d, re.M) and "ADD http" not in d
     assert "SHIPINTEL_ENV=production" in d and "--no-server-header" in d
     assert "--no-access-log" in d  # our own structured access log replaces uvicorn's
