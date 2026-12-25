@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+**Security**
+- CI's `pip-audit` failed on CVE-2026-137940 (Pillow `ImageMath` div/mod crash). No fixed Pillow exists yet, and nothing in the app
+  or its locked dependencies calls `ImageMath`, so this single advisory is ignored as an accepted residual risk. A test removes the
+  exception as soon as Pillow is upgraded. See `docs/security_review_checklist.md` §3, item 11.
+
 ## 0.2.0 — audit remediation
 
 **Security / reliability**
