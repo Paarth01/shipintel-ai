@@ -147,6 +147,22 @@ def test_lockfiles_pin_patched_versions_of_known_advisories():
     assert m and tuple(map(int, m.groups())) >= (9, 0, 3)  # CVE-2025-71176 fixed in 9.0.3
 
 
+def test_pillow_advisory_exception_stays_justified():
+    # CI ignores CVE-2026-137940 (Pillow ImageMath div/mod crash, unfixed in 13.0.0) only because nothing
+    # here calls ImageMath. Keep it unreachable, and drop the ignore once a fixed Pillow is locked.
+    ignored = "--ignore-vuln CVE-2026-137940"
+    if ignored not in read(".github/workflows/ci.yml"):
+        return
+    for lock in ("requirements.lock", "requirements-ocr.lock", "requirements-dev.lock"):
+        assert re.search(r"^pillow==13\.0\.0 ", read(lock), re.M), (
+            f"{lock} no longer pins Pillow 13.0.0: remove `{ignored}` from CI and scripts/ci_local.sh"
+        )
+    for path in [*(ROOT / "app").rglob("*.py"), *(ROOT / "scripts").rglob("*.py")]:
+        assert "ImageMath" not in path.read_text(encoding="utf-8"), (
+            f"{path} uses ImageMath, so CVE-2026-137940 is reachable: do not ignore it"
+        )
+
+
 def test_ocr_lock_extends_runtime_lock():
     rt = set(re.findall(r"^([A-Za-z0-9_.\-]+)==", read("requirements.lock"), re.M))
     ocr = set(re.findall(r"^([A-Za-z0-9_.\-]+)==", read("requirements-ocr.lock"), re.M))

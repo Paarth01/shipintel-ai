@@ -10,10 +10,11 @@ step "lint: ruff check";  "$PY" -m ruff check app tests scripts
 step "lint: ruff format"; "$PY" -m ruff format --check app tests scripts
 step "types: mypy";       "$PY" -m mypy app
 step "security: bandit";  "$PY" -m bandit -q -r app -ll
+AUDIT_IGNORE="--ignore-vuln CVE-2026-137940"  # unfixed, unreachable Pillow advisory; see ci.yml
 step "security: pip-audit (runtime lock)"
-"$PY" -m pip_audit -r requirements.lock --require-hashes --no-deps --disable-pip
+"$PY" -m pip_audit -r requirements.lock --require-hashes --no-deps --disable-pip $AUDIT_IGNORE
 step "security: pip-audit (dev lock)"
-"$PY" -m pip_audit -r requirements-dev.lock --require-hashes --no-deps --disable-pip
+"$PY" -m pip_audit -r requirements-dev.lock --require-hashes --no-deps --disable-pip $AUDIT_IGNORE
 step "tests + coverage gate (>= 85%)"
 "$PY" -m coverage run --branch --source=app -m pytest
 "$PY" -m coverage report --skip-empty --fail-under=85

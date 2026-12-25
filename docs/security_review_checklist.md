@@ -49,6 +49,7 @@ substitute. This document makes an external review fast and specific.
 8. **Heuristic scores are uncalibrated,** and wrong values are not reliably flagged (see the evaluation report): do not use scores as a security or compliance control.
 9. **Docker image was never built here.** Review `Dockerfile`/`docker-compose.yml` and the CI `docker` job output.
 10. **Extraction can be steered by a crafted document** (it is untrusted input by definition). Values carry evidence and a review step; they are not authoritative.
+11. **Accepted advisory: CVE-2026-137940** (GHSA-rr9w-vmjp-9cg9, Pillow ≤ 13.0.0). `ImageMath` integer divide/modulo can crash on a crafted mode-`I` image. No fixed Pillow had been released as of 2026-12-25. It is not reachable here: neither `app/`, `scripts/` nor any locked dependency (Streamlit, pytesseract, …) calls `ImageMath`. `pip-audit` ignores this one ID. `test_pillow_advisory_exception_stays_justified` fails if `ImageMath` is introduced, or once the locks move past Pillow 13.0.0, so the ignore is removed together with the upgrade.
 
 ## 4. How to reproduce every check
 
@@ -59,7 +60,7 @@ coverage run --branch --source=app -m pytest && coverage report --fail-under=85
 ruff check app tests scripts && ruff format --check app tests scripts
 mypy app
 bandit -r app -ll
-pip-audit -r requirements.lock --require-hashes --no-deps --disable-pip
+pip-audit -r requirements.lock --require-hashes --no-deps --disable-pip --ignore-vuln CVE-2026-137940   # see risk 11
 python scripts/evaluate.py --split dev ; python scripts/evaluate.py --split test
 python scripts/evaluate_ocr.py                     # needs Tesseract
 bash scripts/ci_local.sh                           # everything above except Docker, in one go
