@@ -65,7 +65,7 @@ In [`SI-0002.txt`](data/samples/SI-0002.txt) the line `Shipped on Board: 03/06/2
 | OCR on rendered synthetic scans: clean / mild / heavy | 29 | 98.3 / 100 / 95.0% | 73.5 / 72.7 / 55.5% | 84.1 / 84.2 / 70.0% | The same docs read as text score 97.2% F1 |
 
 - **The rules overfit the layouts they were written against.** F1 fell from 99.6% to 77.2% on unseen templates. One layout with numbered clauses (`1. Vessel: X`) caused 115 of the 157 first-run errors.
-- **The system fails by returning `null`, not wrong values.** Precision stayed at 99.6% while recall dropped, and all 115 absent cells returned `null`.
+- **The system fails mostly by returning `null`, not wrong values.** Precision stayed at 99.6% while recall dropped (1 wrong non-null value on the first run), and all 115 absent cells returned `null`.
 - **OCR costs about 13 F1 points even on clean renderings**, mostly as missing values. OCR-derived values get a lower score and an `OCR_TEXT` note.
 
 Sources: [`docs/evaluation_report.md`](docs/evaluation_report.md) (per-field tables, spaCy comparison, error analysis, threats to validity) and the raw outputs in [`docs/eval_artifacts/`](docs/eval_artifacts/).
@@ -83,7 +83,7 @@ Sources: [`docs/evaluation_report.md`](docs/evaluation_report.md) (per-field tab
 - **API hardening:**
   - API keys stored only as SHA-256 digests and checked in constant time
   - failed-auth lockout and a per-key/IP rate limit (`429` + `Retry-After`)
-  - a streaming upload limit that also stops chunked bodies, all before the body is read ([`app/security.py`](app/security.py), [`app/api.py`](app/api.py))
+  - an upload size limit: an oversized `Content-Length` is rejected before the body is read, and a chunked body is counted while it streams and cut off at the limit ([`app/security.py`](app/security.py), [`app/api.py`](app/api.py))
 - **Regex-DoS defences:** linear-time patterns, a cap on whitespace runs, a fuzzy-lookup budget and a cooperative deadline ([`app/deadline.py`](app/deadline.py)).
 - **Safe exports:** JSON and CSV, with spreadsheet formula injection neutralised ([`app/exporters.py`](app/exporters.py)).
 - **Observability:** `/health`, `/ready`, Prometheus-style `/metrics`, and structured logs (text or JSON) with request IDs that never contain document text.
@@ -104,7 +104,7 @@ Sources: [`docs/evaluation_report.md`](docs/evaluation_report.md) (per-field tab
 ```mermaid
 flowchart LR
     CL[HTTP client] --> MW["HardeningMiddleware<br/>auth + lockout · rate limit<br/>streaming size limit · headers"]
-    MW -->|"401 / 429 / 413<br/>body never read"| CL
+    MW -->|"401 / 429 / 413 by Content-Length: body never read<br/>chunked 413: cut off at the limit"| CL
     MW --> RT["POST /extract<br/>OCR/NLP only if operator-enabled"]
     RT --> WP["WorkerPool<br/>hard timeout · memory cap · 503 when busy"]
     WP --> PL
@@ -135,6 +135,12 @@ uvicorn app.api:app --host 127.0.0.1 --port 8000 --no-access-log --no-server-hea
 streamlit run app/ui.py                                # http://localhost:8501, sidebar has a sample picker
 ```
 
+### Optional OCR
+Install Tesseract (`apt install tesseract-ocr`, `brew install tesseract`, or the Windows installer; on Windows set `SHIPINTEL_TESSERACT_CMD`), run `pip install -r requirements-ocr.txt`, then set `SHIPINTEL_OCR_ENABLED=true`. Without OCR a scanned PDF returns `SCANNED_PDF_NO_TEXT`.
+
+### Optional NLP
+Run `pip install -r requirements-nlp.txt && python -m spacy download en_core_web_sm`, then set `SHIPINTEL_NLP_ENABLED=true`. Without them, extraction falls back to rules only with an `NLP_UNAVAILABLE` note.
+
 ### Configuration
 All settings are environment variables. [`.env.example`](.env.example) lists them, and [`docs/operations.md`](docs/operations.md) explains each one. Never commit `.env`.
 
@@ -142,7 +148,7 @@ All settings are environment variables. [`.env.example`](.env.example) lists the
 |---|---|---|
 | `SHIPINTEL_ENV` | `development` | `production` refuses to start without API keys and turns off `/docs` |
 | `SHIPINTEL_API_KEYS` | `ui:<24+ random chars>` | `name:secret` pairs. Only the SHA-256 digests are kept in memory |
-| `SHIPINTEL_PROCESSING_TIMEOUT_S` | `30` | Per-document limit. The worker is killed when it is exceeded |
+| `SHIPINTEL_PROCESSING_TIMEOUT_S` | `30` | Cooperative per-document deadline (`504 PROCESSING_TIMEOUT`). In the API, a worker still running 5 s later is killed and replaced |
 | `SHIPINTEL_WORKER_MEMORY_MB` | `2048` | Per-worker `RLIMIT_AS` (POSIX only) |
 | `SHIPINTEL_OCR_ENABLED` / `SHIPINTEL_NLP_ENABLED` | `false` | Operator switches. A request can turn them off, never on |
 
