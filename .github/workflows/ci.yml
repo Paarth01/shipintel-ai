@@ -55,10 +55,14 @@ jobs:
       - run: pip install --require-hashes -r requirements-dev.lock
       - name: Static security analysis
         run: bandit -r app -ll
+      # CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9): Pillow ImageMath integer div/mod can crash; no fixed release yet.
+      # Unreachable here: nothing in app/, scripts/ or the locked dependencies calls ImageMath. Same policy as
+      # Trivy's ignore-unfixed below. tests/test_deploy_files.py fails once Pillow moves past 13.0.0, so the
+      # exception cannot outlive the fix.
       - name: Known-vulnerability scan of the locked runtime dependencies
-        run: pip-audit -r requirements.lock --require-hashes --no-deps --disable-pip
+        run: pip-audit -r requirements.lock --require-hashes --no-deps --disable-pip --ignore-vuln CVE-2026-137940
       - name: ... and of the dev tooling
-        run: pip-audit -r requirements-dev.lock --require-hashes --no-deps --disable-pip
+        run: pip-audit -r requirements-dev.lock --require-hashes --no-deps --disable-pip --ignore-vuln CVE-2026-137940
 
   docker:
     runs-on: ubuntu-24.04
